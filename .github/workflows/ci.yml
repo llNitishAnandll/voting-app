@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - main
+    tags:
+    - 'v*'
   pull_request:
     branches:
       - main
+  
 
 permissions:
   contents: read
@@ -56,13 +59,22 @@ jobs:
           username: llnitishanandll
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Get version
+        id: version                       
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then        
+            echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"  
+          else
+            echo "number=dev" >> "$GITHUB_OUTPUT"          
+          fi
+
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
           build-args: |
-            APP_RELEASE=1.0
+            APP_RELEASE=${{ steps.version.outputs.number }}
           tags: |
             ghcr.io/llnitishanandll/voting-app:latest
             ghcr.io/llnitishanandll/voting-app:${{ github.sha }}
