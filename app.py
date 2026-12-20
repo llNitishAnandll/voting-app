@@ -6,7 +6,7 @@ app = Flask(__name__)
 
 # Settings come from environment variables (ConfigMap / Secret later)
 QUESTION = os.environ.get("POLL_QUESTION", "Best cloud provider?")
-OPTIONS = os.environ.get("POLL_OPTIONS", "AWS,Azure,GCP").split(",")
+OPTIONS = os.environ.get("POLL_OPTIONS", "AWS,Azure,GCP,Oracle").split(",")
 RELEASE = os.environ.get("APP_RELEASE", "dev")
 
 r = redis.Redis(
