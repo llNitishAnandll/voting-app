@@ -45,10 +45,9 @@ kind: Service
 metadata:
   name: voting-app
 spec:
-  type: NodePort                       # reachable from outside (via minikube service)
+  type: ClusterIP                       # reachable from outside (via minikube service)
   selector:
     app: voting-app
   ports:
     - port: 8000
       targetPort: 8000
-      nodePort: 30081
