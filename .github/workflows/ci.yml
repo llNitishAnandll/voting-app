@@ -77,4 +77,4 @@ jobs:
             APP_RELEASE=${{ steps.version.outputs.number }}
           tags: |
             ghcr.io/llnitishanandll/voting-app:latest
-            ghcr.io/llnitishanandll/voting-app:${{ github.sha }}
+            ghcr.io/llnitishanandll/voting-app:${{ steps.version.outputs.number }}
