@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voting-app
+
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - voting.local
+      secretName: voting-tls
+
+  rules:
+    - host: voting.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voting-app
+                port:
+                  number: 8000
