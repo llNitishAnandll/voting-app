@@ -79,7 +79,7 @@ BASE_STYLE = """
   .options { display: grid; gap: 12px; }
   .vote-form { margin: 0; }
   .vote-button {
-    width: 100%; display: flex; align-items: center; gap: 14px;
+    position: relative; width: 100%; display: flex; align-items: center; gap: 14px;
     min-height: 68px; padding: 12px 16px;
     color: var(--ink); background: #fff;
     border: 1px solid var(--line); border-radius: 14px;
@@ -90,6 +90,39 @@ BASE_STYLE = """
     transform: translateY(-2px);
     border-color: #bbb3ef;
     box-shadow: 0 10px 24px rgba(105,87,220,.10);
+  }
+  .vote-button.is-submitting {
+    z-index: 1;
+    color: #fff;
+    border-color: var(--purple);
+    background: linear-gradient(110deg, #5743c6, #8b79ee);
+    animation: vote-pop .7s ease both;
+  }
+  .vote-button.is-submitting .provider-icon {
+    background: rgba(255,255,255,.22);
+    animation: icon-pop .7s ease both;
+  }
+  .vote-button.is-submitting .arrow { color: #fff; }
+  .options.is-submitting .vote-button:not(.is-submitting) { opacity: .5; }
+  .spark {
+    position: absolute; left: 50%; top: 50%;
+    width: 8px; height: 8px; border-radius: 2px;
+    background: var(--color); pointer-events: none;
+    animation: sparkle .7s ease-out both;
+  }
+  @keyframes vote-pop {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(105,87,220,.35); }
+    40% { transform: scale(1.025); box-shadow: 0 0 0 12px rgba(105,87,220,.12); }
+    100% { transform: scale(1); box-shadow: 0 0 0 20px rgba(105,87,220,0); }
+  }
+  @keyframes icon-pop {
+    40% { transform: rotate(-12deg) scale(1.15); }
+    75% { transform: rotate(6deg) scale(1); }
+  }
+  @keyframes sparkle {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(150deg) scale(1); }
   }
   .provider-icon {
     width: 44px; height: 44px; flex: 0 0 44px;
@@ -131,6 +164,12 @@ BASE_STYLE = """
     .topbar { padding: 18px 20px; }
     .content { padding: 34px 20px; }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .vote-button, .vote-button.is-submitting, .vote-button.is-submitting .provider-icon, .spark {
+      animation: none; transition: none;
+    }
+    .vote-button:hover { transform: none; }
+  }
 </style>
 """
 
@@ -166,12 +205,70 @@ PAGE = """
           {% endfor %}
         </div>
         <div class="footer-actions">
-          <span class="total">One vote per submission</span>
+          <span class="total" id="vote-status" aria-live="polite">One vote per submission</span>
           <a class="results-link" href="/results">View live results →</a>
         </div>
       </div>
     </section>
   </main>
+  <script>
+    const options = document.querySelector('.options');
+    const status = document.querySelector('#vote-status');
+    let submittingForm = null;
+    let readyToSubmit = false;
+    let submissionTimer;
+
+    document.querySelectorAll('.vote-form').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form === submittingForm && readyToSubmit) return;
+        if (submittingForm) {
+          event.preventDefault();
+          return;
+        }
+        const button = event.submitter;
+        if (!button || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        event.preventDefault();
+        submittingForm = form;
+        options.classList.add('is-submitting');
+        button.classList.add('is-submitting');
+        status.textContent = 'Sending your vote…';
+
+        const sparks = [
+          ['-130px', '-55px', '#ffbc68'], ['-95px', '-75px', '#c5baff'],
+          ['-50px', '-65px', '#78d9c2'], ['25px', '-70px', '#ffb9cf'],
+          ['80px', '-65px', '#ffbc68'], ['125px', '-40px', '#c5baff'],
+          ['-105px', '48px', '#78d9c2'], ['95px', '48px', '#ffb9cf'],
+        ];
+        sparks.forEach(([x, y, color]) => {
+          const spark = document.createElement('span');
+          spark.className = 'spark';
+          spark.setAttribute('aria-hidden', 'true');
+          spark.style.setProperty('--x', x);
+          spark.style.setProperty('--y', y);
+          spark.style.setProperty('--color', color);
+          button.appendChild(spark);
+        });
+
+        submissionTimer = window.setTimeout(() => {
+          readyToSubmit = true;
+          form.requestSubmit(button);
+        }, 700);
+      });
+    });
+
+    window.addEventListener('pagehide', () => window.clearTimeout(submissionTimer));
+    window.addEventListener('pageshow', () => {
+      submittingForm = null;
+      readyToSubmit = false;
+      options.classList.remove('is-submitting');
+      document.querySelectorAll('.vote-button.is-submitting').forEach((button) => {
+        button.classList.remove('is-submitting');
+        button.querySelectorAll('.spark').forEach((spark) => spark.remove());
+      });
+      status.textContent = 'One vote per submission';
+    });
+  </script>
 </body>
 </html>
 """
