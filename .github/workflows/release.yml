@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  workflow_dispatch:       # a button
+    inputs:
+      bump:
+        description: "minor = 2.1 to 2.2, major = 2.1 to 3.0"
+        type: choice
+        options: [minor, major]
+
+permissions:
+  contents: write          # make the tag
+  actions: write           # start the build
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'   # only release from main
+    runs-on: ubuntu-latest
+    env:
+      BUMP: ${{ inputs.bump }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # get the old tags too
+
+      - name: Work out the next version
+        run: |
+          LAST=$(git tag -l 'v*' --sort=-v:refname | head -1)
+          LAST=${LAST:-v0.0}
+          MAJOR=$(echo "${LAST#v}" | cut -d. -f1)
+          MINOR=$(echo "${LAST#v}" | cut -d. -f2)
+          if [ "$BUMP" = "major" ]; then NEXT="v$((MAJOR + 1)).0"; else NEXT="v$MAJOR.$((MINOR + 1))"; fi
+          echo "$LAST -> $NEXT"
+          echo "NEXT=$NEXT" >> "$GITHUB_ENV"
+
+      - name: Make the tag
+        run: |
+          git tag "$NEXT"
+          git push origin "$NEXT"
+
+      - name: Build and publish it
+        run: gh workflow run ci.yml --ref "$NEXT"
