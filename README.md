@@ -69,6 +69,8 @@ k8s/
 
 No passwords or private keys are stored in this repo.
 
+Redis connection and socket operations time out after two seconds, with no automatic retries. If Redis fails, voting and results return a 503 message. A timed-out vote may still have been recorded, so check the results before voting again.
+
 ## CI/CD pipeline
 
 Every push and pull request to `main`:
