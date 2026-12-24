@@ -1,6 +1,8 @@
 import os
 from flask import Flask, redirect, request, render_template_string
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 app = Flask(__name__)
 
@@ -13,7 +15,9 @@ r = redis.Redis(
     host=os.environ.get("REDIS_HOST", "redis"),
     port=6379,
     password=os.environ.get("REDIS_PASSWORD") or None,   # set later via a Secret
-    socket_timeout=3,
+    socket_connect_timeout=2,
+    socket_timeout=2,
+    retry=Retry(NoBackoff(), 0),
 )
 
 BASE_STYLE = """
@@ -314,6 +318,36 @@ RESULTS = """
 </body>
 </html>
 """
+
+@app.errorhandler(redis.exceptions.RedisError)
+def redis_unavailable(error):
+    app.logger.error("Redis request failed", exc_info=error)
+    if request.endpoint == "vote":
+        message = "We couldn't confirm whether your vote was recorded. Please check the results before trying again."
+    else:
+        message = "Results are temporarily unavailable. Please try again later."
+    return render_template_string("""
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Service unavailable</title>
+          {{ base_style | safe }}
+        </head>
+        <body>
+          <main class="shell">
+            <section class="card">
+              <div class="content">
+                <h1>Service unavailable</h1>
+                <p class="subtitle">{{ message }}</p>
+                <a class="results-link" href="/">Back to poll</a>
+              </div>
+            </section>
+          </main>
+        </body>
+        </html>
+    """, base_style=BASE_STYLE, message=message), 503
 
 @app.route("/")
 def index():
