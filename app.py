@@ -16,27 +16,211 @@ r = redis.Redis(
     socket_timeout=3,
 )
 
+BASE_STYLE = """
+<style>
+  :root {
+    --ink: #172033;
+    --muted: #6f7890;
+    --line: #e7e9f0;
+    --purple: #6957dc;
+    --purple-dark: #5543c5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 15% 15%, rgba(105,87,220,.10), transparent 24rem),
+      radial-gradient(circle at 85% 85%, rgba(63,191,169,.10), transparent 22rem),
+      #f7f8fc;
+  }
+  .shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 32px 20px;
+  }
+  .card {
+    width: min(720px, 100%);
+    overflow: hidden;
+    background: rgba(255,255,255,.96);
+    border: 1px solid rgba(220,223,233,.95);
+    border-radius: 24px;
+    box-shadow: 0 20px 60px rgba(31,38,71,.10);
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; }
+  .brand-mark {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    border-radius: 10px; color: white;
+    background: linear-gradient(135deg, #7968e8, #5543c5);
+  }
+  .release {
+    padding: 7px 10px; border-radius: 999px;
+    color: var(--muted); background: #f4f5f9;
+    font-size: 12px; font-weight: 700;
+  }
+  .content { padding: 38px 42px 42px; }
+  .eyebrow {
+    margin: 0 0 10px; color: var(--purple);
+    font-size: 12px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase;
+  }
+  h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); line-height: 1.12; letter-spacing: -.035em; }
+  .subtitle { margin: 12px 0 28px; color: var(--muted); }
+  .options { display: grid; gap: 12px; }
+  .vote-form { margin: 0; }
+  .vote-button {
+    width: 100%; display: flex; align-items: center; gap: 14px;
+    min-height: 68px; padding: 12px 16px;
+    color: var(--ink); background: #fff;
+    border: 1px solid var(--line); border-radius: 14px;
+    font: inherit; font-weight: 750; cursor: pointer;
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+  .vote-button:hover {
+    transform: translateY(-2px);
+    border-color: #bbb3ef;
+    box-shadow: 0 10px 24px rgba(105,87,220,.10);
+  }
+  .provider-icon {
+    width: 44px; height: 44px; flex: 0 0 44px;
+    display: grid; place-items: center;
+    border-radius: 12px; color: #fff;
+    background: linear-gradient(135deg, #8171e7, #5747c7);
+    font-size: 14px; letter-spacing: -.02em;
+  }
+  .arrow { margin-left: auto; color: #a6acc0; font-size: 20px; }
+  .footer-actions {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line);
+  }
+  .results-link {
+    color: var(--purple); font-weight: 750; text-decoration: none;
+  }
+  .results-link:hover { color: var(--purple-dark); }
+  .total { color: var(--muted); font-size: 13px; }
+  .result-list { display: grid; gap: 18px; margin-top: 30px; }
+  .result-row { display: grid; gap: 8px; }
+  .result-meta { display: flex; justify-content: space-between; align-items: baseline; }
+  .result-name { font-weight: 750; }
+  .result-count { color: var(--muted); font-size: 13px; }
+  .track { height: 11px; overflow: hidden; border-radius: 999px; background: #eeeef4; }
+  .bar {
+    height: 100%; min-width: 3px; border-radius: inherit;
+    background: linear-gradient(90deg, #7968e8, #9c91ea);
+  }
+  .primary {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 12px 16px; border-radius: 12px;
+    color: white; background: var(--purple); text-decoration: none;
+    font-weight: 750;
+  }
+  .primary:hover { background: var(--purple-dark); }
+  @media (max-width: 560px) {
+    .shell { padding: 0; }
+    .card { min-height: 100vh; border: 0; border-radius: 0; }
+    .topbar { padding: 18px 20px; }
+    .content { padding: 34px 20px; }
+  }
+</style>
+"""
+
 PAGE = """
-<h1>{{ question }}</h1>
-{% for opt in options %}
-  <form method="post" action="/vote" style="display:inline">
-    <button name="option" value="{{ opt }}">{{ opt }}</button>
-  </form>
-{% endfor %}
-<p><a href="/results">See results</a></p>
-<small>release {{ release }}</small>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ question }}</title>
+  {{ base_style | safe }}
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">V</span> Vote</div>
+        <span class="release">Release {{ release }}</span>
+      </header>
+      <div class="content">
+        <p class="eyebrow">Community poll</p>
+        <h1>{{ question }}</h1>
+        <p class="subtitle">Choose the option that works best for you.</p>
+        <div class="options">
+          {% for opt in options %}
+            <form class="vote-form" method="post" action="/vote">
+              <button class="vote-button" name="option" value="{{ opt }}" type="submit">
+                <span class="provider-icon">{{ opt[:2] | upper }}</span>
+                <span>{{ opt }}</span>
+                <span class="arrow" aria-hidden="true">›</span>
+              </button>
+            </form>
+          {% endfor %}
+        </div>
+        <div class="footer-actions">
+          <span class="total">One vote per submission</span>
+          <a class="results-link" href="/results">View live results →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
 """
 
 RESULTS = """
-<h1>Results: {{ question }}</h1>
-<ul>{% for opt, n in votes %}<li>{{ opt }}: {{ n }}</li>{% endfor %}</ul>
-<p><a href="/">Vote again</a></p>
-<small>release {{ release }}</small>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results: {{ question }}</title>
+  {{ base_style | safe }}
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">V</span> Vote</div>
+        <span class="release">Release {{ release }}</span>
+      </header>
+      <div class="content">
+        <p class="eyebrow">Live results</p>
+        <h1>{{ question }}</h1>
+        <p class="subtitle">{{ total }} {{ 'vote' if total == 1 else 'votes' }} cast</p>
+        <div class="result-list">
+          {% for opt, count, percent in votes %}
+            <div class="result-row">
+              <div class="result-meta">
+                <span class="result-name">{{ opt }}</span>
+                <span class="result-count">{{ count }} · {{ percent }}%</span>
+              </div>
+              <div class="track"><div class="bar" style="width: {{ percent }}%"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="footer-actions">
+          <a class="results-link" href="/">← Back to poll</a>
+          <a class="primary" href="/">Cast another vote</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
 """
 
 @app.route("/")
 def index():
-    return render_template_string(PAGE, question=QUESTION, options=OPTIONS, release=RELEASE)
+    return render_template_string(PAGE, base_style=BASE_STYLE, question=QUESTION, options=OPTIONS, release=RELEASE)
 
 @app.route("/vote", methods=["POST"])
 def vote():
@@ -48,8 +232,20 @@ def vote():
 @app.route("/results")
 def results():
     counts = r.hgetall("votes")
-    votes = [(opt, int(counts.get(opt.encode(), 0))) for opt in OPTIONS]
-    return render_template_string(RESULTS, question=QUESTION, votes=votes, release=RELEASE)
+    raw_votes = [(opt, int(counts.get(opt.encode(), 0))) for opt in OPTIONS]
+    total = sum(count for _, count in raw_votes)
+    votes = [
+        (opt, count, round((count / total * 100) if total else 0))
+        for opt, count in raw_votes
+    ]
+    return render_template_string(
+        RESULTS,
+        base_style=BASE_STYLE,
+        question=QUESTION,
+        votes=votes,
+        total=total,
+        release=RELEASE,
+    )
 
 @app.route("/health")
 def health():
