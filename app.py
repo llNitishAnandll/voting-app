@@ -200,8 +200,8 @@ RESULTS = """
           {% for opt, count, percent in votes %}
             <div class="result-row">
               <div class="result-meta">
-                <span class="result-name">{{ opt }}</span>
-                <span class="result-count">{{ count }} · {{ percent }}%</span>
+                <span class="result-name">{{ opt }}: {{ count }}</span>
+                <span class="result-count">{{ percent }}%</span>
               </div>
               <div class="track"><div class="bar" style="width: {{ percent }}%"></div></div>
             </div>
