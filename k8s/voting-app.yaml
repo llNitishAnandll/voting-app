@@ -17,7 +17,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: voting-app
-          image: ghcr.io/llnitishanandll/voting-app:1.0 
+          image: ghcr.io/llnitishanandll/voting-app:2.0 
           
           ports:
             - containerPort: 8000      # app.py listens on 8000
