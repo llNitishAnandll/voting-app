@@ -4,6 +4,8 @@ A small poll app ("Best cloud provider?") used to practise the full DevOps path 
 
 The app code is intentionally simple. The point of this repo is everything around it.
 
+Use the Dark mode button to switch themes; your choice is saved in your browser.
+
 ## Architecture
 
 ```

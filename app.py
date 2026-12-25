@@ -21,6 +21,36 @@ r = redis.Redis(
 )
 
 BASE_STYLE = """
+<script>
+  try {
+    if (localStorage.getItem('theme') === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  } catch (error) {
+    console.warn('Theme preference could not be loaded:', error);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.querySelector('.theme-toggle');
+    if (!toggle) return;
+    const updateToggle = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      toggle.setAttribute('aria-pressed', String(dark));
+      toggle.textContent = dark ? 'Light mode' : 'Dark mode';
+    };
+    updateToggle();
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = theme;
+      updateToggle();
+      try {
+        localStorage.setItem('theme', theme);
+      } catch (error) {
+        console.warn('Theme preference could not be saved:', error);
+      }
+    });
+  });
+</script>
 <style>
   :root {
     --ink: #172033;
@@ -28,6 +58,30 @@ BASE_STYLE = """
     --line: #e7e9f0;
     --purple: #6957dc;
     --purple-dark: #5543c5;
+    --primary: #6957dc;
+    --primary-hover: #5543c5;
+    --page: #f7f8fc;
+    --card: rgba(255,255,255,.96);
+    --card-border: rgba(220,223,233,.95);
+    --surface: #fff;
+    --badge: #f4f5f9;
+    --track: #eeeef4;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #edf0fa;
+    --muted: #b6bfd5;
+    --line: #39435c;
+    --purple: #c1b6ff;
+    --purple-dark: #ded8ff;
+    --primary: #5543c5;
+    --primary-hover: #4535a7;
+    --page: #111624;
+    --card: #1c2435;
+    --card-border: #39435c;
+    --surface: #252e42;
+    --badge: #303a50;
+    --track: #39435c;
   }
   * { box-sizing: border-box; }
   body {
@@ -38,7 +92,7 @@ BASE_STYLE = """
     background:
       radial-gradient(circle at 15% 15%, rgba(105,87,220,.10), transparent 24rem),
       radial-gradient(circle at 85% 85%, rgba(63,191,169,.10), transparent 22rem),
-      #f7f8fc;
+      var(--page);
   }
   .shell {
     min-height: 100vh;
@@ -49,8 +103,8 @@ BASE_STYLE = """
   .card {
     width: min(720px, 100%);
     overflow: hidden;
-    background: rgba(255,255,255,.96);
-    border: 1px solid rgba(220,223,233,.95);
+    background: var(--card);
+    border: 1px solid var(--card-border);
     border-radius: 24px;
     box-shadow: 0 20px 60px rgba(31,38,71,.10);
   }
@@ -69,9 +123,16 @@ BASE_STYLE = """
   }
   .release {
     padding: 7px 10px; border-radius: 999px;
-    color: var(--muted); background: #f4f5f9;
+    color: var(--muted); background: var(--badge);
     font-size: 12px; font-weight: 700;
   }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .theme-toggle {
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px;
+    color: var(--ink); background: var(--surface);
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .theme-toggle:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
   .content { padding: 38px 42px 42px; }
   .eyebrow {
     margin: 0 0 10px; color: var(--purple);
@@ -85,7 +146,7 @@ BASE_STYLE = """
   .vote-button {
     position: relative; width: 100%; display: flex; align-items: center; gap: 14px;
     min-height: 68px; padding: 12px 16px;
-    color: var(--ink); background: #fff;
+    color: var(--ink); background: var(--surface);
     border: 1px solid var(--line); border-radius: 14px;
     font: inherit; font-weight: 750; cursor: pointer;
     transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
@@ -150,7 +211,7 @@ BASE_STYLE = """
   .result-meta { display: flex; justify-content: space-between; align-items: baseline; }
   .result-name { font-weight: 750; }
   .result-count { color: var(--muted); font-size: 13px; }
-  .track { height: 11px; overflow: hidden; border-radius: 999px; background: #eeeef4; }
+  .track { height: 11px; overflow: hidden; border-radius: 999px; background: var(--track); }
   .bar {
     height: 100%; min-width: 3px; border-radius: inherit;
     background: linear-gradient(90deg, #7968e8, #9c91ea);
@@ -158,10 +219,10 @@ BASE_STYLE = """
   .primary {
     display: inline-flex; align-items: center; justify-content: center;
     padding: 12px 16px; border-radius: 12px;
-    color: white; background: var(--purple); text-decoration: none;
+    color: white; background: var(--primary); text-decoration: none;
     font-weight: 750;
   }
-  .primary:hover { background: var(--purple-dark); }
+  .primary:hover { background: var(--primary-hover); }
   @media (max-width: 560px) {
     .shell { padding: 0; }
     .card { min-height: 100vh; border: 0; border-radius: 0; }
@@ -191,7 +252,10 @@ PAGE = """
     <section class="card">
       <header class="topbar">
         <div class="brand"><span class="brand-mark">V</span> Vote</div>
-        <span class="release">Release {{ release }}</span>
+        <div class="header-actions">
+          <button class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button>
+          <span class="release">Release {{ release }}</span>
+        </div>
       </header>
       <div class="content">
         <p class="eyebrow">Community poll</p>
@@ -291,7 +355,10 @@ RESULTS = """
     <section class="card">
       <header class="topbar">
         <div class="brand"><span class="brand-mark">V</span> Vote</div>
-        <span class="release">Release {{ release }}</span>
+        <div class="header-actions">
+          <button class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button>
+          <span class="release">Release {{ release }}</span>
+        </div>
       </header>
       <div class="content">
         <p class="eyebrow">Live results</p>
@@ -338,6 +405,10 @@ def redis_unavailable(error):
         <body>
           <main class="shell">
             <section class="card">
+              <header class="topbar">
+                <div class="brand"><span class="brand-mark">V</span> Vote</div>
+                <button class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button>
+              </header>
               <div class="content">
                 <h1>Service unavailable</h1>
                 <p class="subtitle">{{ message }}</p>
