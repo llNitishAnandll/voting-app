@@ -77,5 +77,19 @@ class RedisFailureTests(unittest.TestCase):
                 client.close()
 
 
+class ThemeTests(unittest.TestCase):
+    def test_theme_toggle_is_available_on_poll_results_and_error_pages(self):
+        client = app.app.test_client()
+        with patch.object(app.r, "hgetall", return_value={}):
+            pages = [client.get("/"), client.get("/results")]
+        with patch.object(app.r, "hgetall", side_effect=redis.exceptions.ConnectionError):
+            with self.assertLogs(app.app.logger, level="ERROR"):
+                pages.append(client.get("/results"))
+        for response in pages:
+            with self.subTest(status=response.status_code):
+                self.assertIn(b'class="theme-toggle"', response.data)
+                self.assertIn(b'aria-pressed="false"', response.data)
+
+
 if __name__ == "__main__":
     unittest.main()
